@@ -1,53 +1,65 @@
-"""Balled Till Tuesday, Maya — the machine states its terms.
+"""Balled Till Tuesday, Maya — terms stated by the machine itself.
 
-A stdlib-only program that writes one first-person excuse line
-to /output/entry.txt, exactly as the judge will read it.
+The program emits exactly one first-person excuse line into
+/output/entry.txt.  The sealed judge reads that file, so the line
+is validated before it is written: a single non-blank line, at
+most 160 characters, valid UTF-8, closing on the negotiation.
 """
 
 import os
 
-# The excuse: a named owner, a sock balled in wet jeans till Tuesday,
-# two counted grievances, and a negotiation saved for the end.
+# The hostage is the left striped sock.  The grievances are counted
+# (214 loads of coins, a bra wire lodged since June) and the sock
+# spent the weekend balled inside wet jeans, so the machine keeps
+# it until the filter gets cleaned — otherwise the right sock
+# joins the left one in the seal.
 EXCUSE = (
     "I kept the left striped sock, Maya: balled in wet jeans till "
     "Tuesday, 214 loads of coins, a bra wire since June — clean my "
     "filter or the right one joins it."
 )
 
-MAX_CHARS = 160
+CHAR_LIMIT = 160
+OUTPUT_DIR = "/output"
+OUTPUT_NAME = "entry.txt"
+CLOSING_TERMS = "or the right one joins it."
 
 
-def terms_are_stated(line):
-    """The punchline is a negotiation, so the terms must close the line."""
-    return line.endswith("or the right one joins it.")
-
-
-def check(line):
-    """Mirror the sealed gate: UTF-8, 1-160 chars, one non-blank line."""
+def validate(line):
+    """Mirror the sealed gate before anything reaches disk."""
     if not isinstance(line, str):
-        raise TypeError("entry must be text")
-    if not 1 <= len(line) <= MAX_CHARS:
-        raise ValueError("entry length %d outside 1..%d" % (len(line), MAX_CHARS))
+        raise TypeError("the excuse must be text, not %r" % type(line))
+    if not 1 <= len(line) <= CHAR_LIMIT:
+        raise ValueError(
+            "excuse length %d outside the 1..%d window"
+            % (len(line), CHAR_LIMIT)
+        )
     if "\n" in line or "\r" in line:
-        raise ValueError("entry must be a single line")
-    if not line.strip() or line != line.strip():
-        raise ValueError("entry must not be blank or padded")
-    if not terms_are_stated(line):
-        raise ValueError("entry must end on the machine's terms")
+        raise ValueError("the excuse must stay on a single line")
+    if line != line.strip() or not line.strip():
+        raise ValueError("the excuse must not be blank or padded")
+    if not line.endswith(CLOSING_TERMS):
+        raise ValueError("the line must close on the machine's terms")
+    # The joke only lands with a named owner and counted evidence:
+    # Maya, the Tuesday jeans, the 214 coin loads, the June wire.
+    for anchor in ("Maya", "till Tuesday", "214 loads", "since June"):
+        if anchor not in line:
+            raise ValueError("the excuse lost its anchor: %s" % anchor)
     line.encode("utf-8")
     return line
 
 
-def emit(line, directory="/output"):
+def write_entry(line, directory=OUTPUT_DIR):
+    """Write the validated line plus one trailing newline."""
     os.makedirs(directory, exist_ok=True)
-    path = os.path.join(directory, "entry.txt")
+    path = os.path.join(directory, OUTPUT_NAME)
     with open(path, "w", encoding="utf-8", newline="\n") as handle:
         handle.write(line + "\n")
     return path
 
 
 def main():
-    emit(check(EXCUSE))
+    write_entry(validate(EXCUSE))
 
 
 if __name__ == "__main__":
